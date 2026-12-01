@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploys sanitized IDE and AI agent configuration templates to local system paths.
-# Supports macOS and Linux for VS Code-family IDEs, Antigravity, OpenCode,
-# CommandCode, MCP servers, and project .agents workspaces.
+# Supports macOS, Linux, and Windows Git Bash for VS Code-family IDEs, central ~/.agents/ hub,
+# Antigravity, OpenCode, CommandCode, Claude Code, MCP servers, and project .agents workspaces.
 
 set -euo pipefail
 
@@ -29,12 +29,12 @@ Usage: deploy-configs.sh [options]
 
 Options:
   --target <name>     Target(s) to deploy (comma-separated allowed): all (default),
-                      ide, antigravity, opencode, commandcode, mcp, workspace
+                      ide, agents, antigravity, opencode, commandcode, claude, mcp, workspace
   --ide <target>      IDE target for settings.json: auto (default), all, vscode,
                       antigravity, cursor, windsurf, codium
   --workspace <path>  Target project directory for workspace target (default: .)
   --resolve-paths     Auto-detect flutter, java JDK, and HOME; substitute ${HOME},
-                      ${env:FLUTTER_ROOT}, ${env:JAVA_HOME}, and set ${env:*} vars
+                      ${VAULT_ARTIFACTS}, ${env:FLUTTER_ROOT}, ${env:JAVA_HOME}, and set ${env:*} vars
   --dry-run           Print planned backups and writes without modifying files
   --no-backup         Overwrite existing files without creating *.bak.<timestamp>
   -h, --help          Show this help message
@@ -86,7 +86,7 @@ validate_ide_option() {
 
 validate_target_token() {
     case "$1" in
-        all|ide|antigravity|opencode|commandcode|mcp|workspace) return 0 ;;
+        all|ide|agents|antigravity|opencode|commandcode|claude|mcp|workspace) return 0 ;;
         *)
             printf 'Error: invalid --target value "%s"\n' "$1" >&2
             exit 1
@@ -200,16 +200,31 @@ json_escape() {
     printf '%s' "$val"
 }
 
-transform_json_line() {
+transform_template_line() {
     local line="$1"
+    local is_json="$2"
     local comment_regex='^[[:space:]]*//'
     local env_regex='\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}'
 
-    if [[ ! $line =~ $comment_regex ]]; then
+    if [[ "$is_json" -eq 0 || ! $line =~ $comment_regex ]]; then
         if [[ "$line" == *'${HOME}'* ]]; then
-            local esc_home
-            esc_home="$(json_escape "$HOME")"
+            local esc_home="$HOME"
+            if [[ "$is_json" -eq 1 ]]; then
+                esc_home="$(json_escape "$HOME")"
+            fi
             line="${line//\$\{HOME\}/$esc_home}"
+        fi
+
+        if [[ "$line" == *'${VAULT_ARTIFACTS}'* ]]; then
+            if [[ -n "${VAULT_ARTIFACTS:-}" ]]; then
+                local esc_vault="$VAULT_ARTIFACTS"
+                if [[ "$is_json" -eq 1 ]]; then
+                    esc_vault="$(json_escape "$VAULT_ARTIFACTS")"
+                fi
+                line="${line//\$\{VAULT_ARTIFACTS\}/$esc_vault}"
+            else
+                record_unresolved_var "VAULT_ARTIFACTS"
+            fi
         fi
 
         local rebuilt=""
@@ -249,19 +264,20 @@ transform_json_line() {
     TRANSFORMED_LINE="$line"
 }
 
-resolve_json_template_file() {
+resolve_template_file() {
     local src="$1"
     local dest="$2"
+    local is_json="$3"
     local output=""
     local line=""
 
     while IFS= read -r line; do
-        transform_json_line "$line"
+        transform_template_line "$line" "$is_json"
         output="${output}${TRANSFORMED_LINE}"$'\n'
     done < "$src"
 
     if [[ -n "$line" ]]; then
-        transform_json_line "$line"
+        transform_template_line "$line" "$is_json"
         output="${output}${TRANSFORMED_LINE}"
     fi
 
@@ -271,6 +287,13 @@ resolve_json_template_file() {
 is_json_template() {
     case "$1" in
         *.json|*.jsonc) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+is_text_resolvable() {
+    case "$1" in
+        *.json|*.jsonc|*.md) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -287,14 +310,18 @@ deploy_single_file() {
     fi
 
     local exists=0
-    if [[ -f "$dest" ]]; then
+    if [[ -e "$dest" || -L "$dest" ]]; then
         exists=1
     fi
     local backup_path="${dest}.bak.${RUN_TIMESTAMP}"
 
     local should_resolve=0
-    if [[ $RESOLVE_PATHS -eq 1 && "$allow_resolve" == "1" ]] && is_json_template "$src"; then
+    local is_json=0
+    if [[ $RESOLVE_PATHS -eq 1 && "$allow_resolve" == "1" ]] && is_text_resolvable "$src"; then
         should_resolve=1
+        if is_json_template "$src"; then
+            is_json=1
+        fi
     fi
 
     if [[ $DRY_RUN -eq 1 ]]; then
@@ -313,14 +340,18 @@ deploy_single_file() {
 
     mkdir -p "$(dirname "$dest")"
 
-    if [[ $exists -eq 1 && $NO_BACKUP -eq 0 ]]; then
+    if [[ $exists -eq 1 && $NO_BACKUP -eq 0 && ! -L "$dest" ]]; then
         cp "$dest" "$backup_path"
         printf '  [BACKUP] %s\n' "$backup_path"
         STAT_BACKED_UP=$((STAT_BACKED_UP + 1))
     fi
 
+    if [[ -L "$dest" ]]; then
+        rm -f "$dest"
+    fi
+
     if [[ $should_resolve -eq 1 ]]; then
-        resolve_json_template_file "$src" "$dest"
+        resolve_template_file "$src" "$dest" "$is_json"
     else
         cp "$src" "$dest"
     fi
@@ -329,10 +360,45 @@ deploy_single_file() {
     STAT_WRITTEN=$((STAT_WRITTEN + 1))
 }
 
+deploy_symlink() {
+    local target="$1"
+    local link_path="$2"
+    local backup_path="${link_path}.bak.${RUN_TIMESTAMP}"
+
+    if [[ $DRY_RUN -eq 1 ]]; then
+        if [[ ( -e "$link_path" || -L "$link_path" ) && $NO_BACKUP -eq 0 ]]; then
+            printf '  [DRY-RUN] Backup : %s -> %s\n' "$link_path" "$backup_path"
+            STAT_BACKED_UP=$((STAT_BACKED_UP + 1))
+        fi
+        printf '  [DRY-RUN] Link   : %s -> %s\n' "$link_path" "$target"
+        STAT_WRITTEN=$((STAT_WRITTEN + 1))
+        return
+    fi
+
+    mkdir -p "$(dirname "$link_path")"
+
+    if [[ -L "$link_path" ]]; then
+        rm -f "$link_path"
+    elif [[ -e "$link_path" ]]; then
+        if [[ $NO_BACKUP -eq 0 ]]; then
+            mv "$link_path" "$backup_path"
+            printf '  [BACKUP] %s\n' "$backup_path"
+            STAT_BACKED_UP=$((STAT_BACKED_UP + 1))
+        else
+            rm -rf "$link_path"
+        fi
+    fi
+
+    ln -s "$target" "$link_path"
+    printf '  [LINK]   %s -> %s\n' "$link_path" "$target"
+    STAT_WRITTEN=$((STAT_WRITTEN + 1))
+}
+
 deploy_directory_tree() {
     local src_dir="$1"
     local dest_dir="$2"
     local allow_resolve="$3"
+    local skip_pattern="${4:-}"
 
     if [[ ! -d "$src_dir" ]]; then
         printf '[WARN] Missing template directory: %s\n' "$src_dir" >&2
@@ -343,6 +409,9 @@ deploy_directory_tree() {
     local clean_src="${src_dir%/}"
     while IFS= read -r src_file; do
         local rel_path="${src_file#"$clean_src"/}"
+        if [[ -n "$skip_pattern" && "$rel_path" == $skip_pattern ]]; then
+            continue
+        fi
         deploy_single_file "$src_file" "${dest_dir}/${rel_path}" "$allow_resolve"
     done < <(find "$clean_src" -type f ! -name 'README.md' | sort)
 }
@@ -419,6 +488,9 @@ case "$OS_NAME" in
     Linux)
         IDE_CONFIG_BASE="${XDG_CONFIG_HOME:-${HOME}/.config}"
         ;;
+    MINGW*|MSYS*|CYGWIN*)
+        IDE_CONFIG_BASE="${APPDATA:-${HOME}/AppData/Roaming}"
+        ;;
     *)
         printf '[WARN] Unsupported POSIX OS "%s"; defaulting IDE config base to XDG config.\n' "$OS_NAME" >&2
         IDE_CONFIG_BASE="${XDG_CONFIG_HOME:-${HOME}/.config}"
@@ -426,8 +498,11 @@ case "$OS_NAME" in
 esac
 
 XDG_CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}"
+AGENTS_HUB_DIR="${HOME}/.agents"
 GEMINI_DIR="${HOME}/.gemini"
 GEMINI_CONFIG_DIR="${GEMINI_DIR}/config"
+CMDCODE_DIR="${HOME}/.commandcode"
+CLAUDE_DIR="${HOME}/.claude"
 RESOLVED_WORKSPACE="$(resolve_abs_path "$WORKSPACE_PATH")"
 
 include_all=0
@@ -449,7 +524,7 @@ for tok in "${raw_tokens[@]}"; do
 done
 
 if [[ $include_all -eq 1 ]]; then
-    parsed_targets=(ide antigravity mcp opencode commandcode workspace)
+    parsed_targets=(ide agents antigravity mcp opencode commandcode claude workspace)
 else
     seen_targets=$'\n'
     for tok in "${raw_tokens[@]}"; do
@@ -466,9 +541,10 @@ if [[ $RESOLVE_PATHS -eq 1 ]]; then
     RESOLVED_FLUTTER_ROOT="$(find_flutter_root || true)"
     RESOLVED_JAVA_HOME="$(find_java_home || true)"
     printf 'Path resolution summary:\n'
-    printf '  HOME         : %s\n' "$HOME"
-    printf '  FLUTTER_ROOT : %s\n' "${RESOLVED_FLUTTER_ROOT:-<not detected; keeping placeholder>}"
-    printf '  JAVA_HOME    : %s\n' "${RESOLVED_JAVA_HOME:-<not detected; keeping placeholder>}"
+    printf '  HOME            : %s\n' "$HOME"
+    printf '  VAULT_ARTIFACTS : %s\n' "${VAULT_ARTIFACTS:-<unset; keeping placeholder>}"
+    printf '  FLUTTER_ROOT    : %s\n' "${RESOLVED_FLUTTER_ROOT:-<not detected; keeping placeholder>}"
+    printf '  JAVA_HOME       : %s\n' "${RESOLVED_JAVA_HOME:-<not detected; keeping placeholder>}"
 fi
 
 printf 'Deploying configs (os=%s, targets=%s, dry_run=%d, backup=%d).\n' \
@@ -514,9 +590,17 @@ for active_target in "${parsed_targets[@]}"; do
             done
             ;;
 
+        agents)
+            printf '\n==> Target: agents (centralized hub)\n'
+            deploy_single_file "${REPO_ROOT}/AGENTS.md" "${AGENTS_HUB_DIR}/AGENTS.md" 1
+            deploy_directory_tree "${REPO_ROOT}/agent/skills/caveman" "${AGENTS_HUB_DIR}/skills/caveman" 0
+            deploy_directory_tree "${REPO_ROOT}/agent/skills/git-commit-report" "${AGENTS_HUB_DIR}/skills/git-commit-report" 0
+            deploy_directory_tree "${REPO_ROOT}/agent/commands" "${AGENTS_HUB_DIR}/commands" 0
+            ;;
+
         antigravity)
             printf '\n==> Target: antigravity\n'
-            deploy_single_file "${REPO_ROOT}/AGENTS.md" "${GEMINI_DIR}/GEMINI.md" 0
+            deploy_symlink "${AGENTS_HUB_DIR}/AGENTS.md" "${GEMINI_DIR}/GEMINI.md"
             deploy_single_file "${REPO_ROOT}/agent/antigravity/skills.json" "${GEMINI_CONFIG_DIR}/skills.json" 1
 
             config_template="${REPO_ROOT}/agent/antigravity/config.template.json"
@@ -538,12 +622,27 @@ for active_target in "${parsed_targets[@]}"; do
 
         opencode)
             printf '\n==> Target: opencode\n'
-            deploy_directory_tree "${REPO_ROOT}/agent/opencode" "${XDG_CONFIG_DIR}/opencode" 1
+            deploy_directory_tree "${REPO_ROOT}/agent/opencode" "${XDG_CONFIG_DIR}/opencode" 1 "rules.md"
+            deploy_symlink "${AGENTS_HUB_DIR}/AGENTS.md" "${XDG_CONFIG_DIR}/opencode/AGENTS.md"
+            deploy_symlink "${AGENTS_HUB_DIR}/commands" "${XDG_CONFIG_DIR}/opencode/commands"
             ;;
 
         commandcode)
             printf '\n==> Target: commandcode\n'
-            deploy_directory_tree "${REPO_ROOT}/agent/commandcode" "${HOME}/.opencode" 1
+            deploy_directory_tree "${REPO_ROOT}/agent/commandcode" "${HOME}/.opencode" 1 "settings.json"
+            deploy_single_file "${REPO_ROOT}/agent/commandcode/settings.json" "${CMDCODE_DIR}/settings.json" 0
+            deploy_symlink "${AGENTS_HUB_DIR}/AGENTS.md" "${HOME}/.opencode/AGENTS.md"
+            deploy_symlink "${AGENTS_HUB_DIR}/commands" "${HOME}/.opencode/commands"
+            deploy_symlink "${AGENTS_HUB_DIR}/AGENTS.md" "${CMDCODE_DIR}/AGENTS.md"
+            deploy_symlink "${AGENTS_HUB_DIR}/commands" "${CMDCODE_DIR}/commands"
+            ;;
+
+        claude)
+            printf '\n==> Target: claude\n'
+            deploy_single_file "${REPO_ROOT}/agent/claude/CLAUDE.md" "${CLAUDE_DIR}/CLAUDE.md" 1
+            deploy_symlink "${AGENTS_HUB_DIR}/commands" "${CLAUDE_DIR}/commands"
+            deploy_symlink "${AGENTS_HUB_DIR}/skills/caveman" "${CLAUDE_DIR}/skills/caveman"
+            deploy_symlink "${AGENTS_HUB_DIR}/skills/git-commit-report" "${CLAUDE_DIR}/skills/git-commit-report"
             ;;
 
         workspace)

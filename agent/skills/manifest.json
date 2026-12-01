@@ -145,9 +145,18 @@
   "globalSkills": [
     {
       "name": "caveman",
-      "targetPath": "${HOME}/.gemini/config/skills/caveman/SKILL.md",
-      "source": "Local global skill",
+      "targetPath": "${HOME}/.agents/skills/caveman/SKILL.md",
+      "repoPath": "agent/skills/caveman/SKILL.md",
+      "source": "Repository bundled skill",
       "purpose": "Terse caveman response mode supporting lite, full, ultra, and wenyan variants"
+    },
+    {
+      "name": "git-commit-report",
+      "targetPath": "${HOME}/.agents/skills/git-commit-report/SKILL.md",
+      "rulePath": "${HOME}/.agents/skills/git-commit-report/RULE.md",
+      "repoPath": "agent/skills/git-commit-report/SKILL.md",
+      "source": "Repository bundled skill",
+      "purpose": "Prompt-driven legacy Markdown Git commit report generator with multi-branch/cherry-pick deduplication and DocuMark pointer hygiene"
     },
     {
       "name": "flutter-animating-apps",
@@ -181,6 +190,16 @@
       "name": "ide-config-adapter",
       "repoPath": "agent/skills/ide-config-adapter/SKILL.md",
       "purpose": "Detects host OS, IDEs, and SDK roots to safely adapt and merge ide/ and agent/ templates"
+    },
+    {
+      "name": "caveman",
+      "repoPath": "agent/skills/caveman/SKILL.md",
+      "purpose": "Bundled shared /caveman skill deployed to ~/.agents/skills/caveman/"
+    },
+    {
+      "name": "git-commit-report",
+      "repoPath": "agent/skills/git-commit-report/SKILL.md",
+      "purpose": "Bundled shared /git-commit-report skill and RULE.md deployed to ~/.agents/skills/git-commit-report/"
     }
   ]
 }

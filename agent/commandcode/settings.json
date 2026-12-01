@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(cmd.exe:*)",
+      "Shell(dir:*)",
+      "Shell(type:*)",
+      "Shell(findstr:*)",
+      "Shell(git status:*)",
+      "Shell(git log:*)",
+      "Shell(git diff:*)",
+      "Shell(git show:*)",
+      "Shell(git branch:*)",
+      "Shell(ls:*)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}

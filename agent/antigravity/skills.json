@@ -1,6 +1,9 @@
 {
   "entries": [
     {
+      "path": "${HOME}/.gemini/config/skills"
+    },
+    {
       "path": "${HOME}/.agents/skills"
     }
   ]

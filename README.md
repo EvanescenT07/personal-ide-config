@@ -13,7 +13,7 @@ Centralized development environment configuration kit and Next.js workbench hub 
 .
 ├── .editorconfig                        # Cross-IDE formatting baseline (UTF-8, LF, per-language indent)
 ├── .env.example                         # Web hub GitHub repository, PAT, and webhook environment template
-├── AGENTS.md                            # Canonical AI agent engineering rules (Sections 1-9) & bootstrap (Section 10)
+├── AGENTS.md                            # Canonical AI agent rules (Sections 1-11) & bootstrap (Section 12)
 ├── PRD - IDE Config & AI Agent Hub.md   # Product & technical specification for the config kit and web hub
 ├── README.md                            # Top-level guide and quick start
 ├── package.json                         # Next.js web hub manifest ("ide-config-hub")
@@ -28,13 +28,15 @@ Centralized development environment configuration kit and Next.js workbench hub 
 │       ├── neovim/                      # Minimal Neovim (0.10+) init.lua stub (conform, LSP, telescope, gitsigns)
 │       └── zed/                         # Zed settings.json (JSONC) & extension parity notes
 │
-├── agent/                               # AI agent instructions, MCP templates, provider configs, and skills
+├── agent/                               # Centralized AI agent instructions, commands, MCP templates, and skills
 │   ├── README.md                        # Agent config architecture and target host mapping
 │   ├── antigravity/                     # GEMINI.md adapter, config.template.json, skills.json
-│   ├── commandcode/                     # CommandCode opencode.jsonc & package.json
+│   ├── claude/                          # Claude Code CLAUDE.md @-import adapter
+│   ├── commands/                        # Shared slash commands (/git-commit-report, /caveman)
+│   ├── commandcode/                     # CommandCode settings.json, opencode.jsonc & package.json
 │   ├── mcp/                             # mcp_config.json (7 servers) & mcp_config_http.json (HTTP subset)
 │   ├── opencode/                        # OpenCode opencode.jsonc, rules.md, package.json
-│   ├── skills/                          # .skill-lock.json, manifest.json, ide-config-adapter/SKILL.md
+│   ├── skills/                          # .skill-lock.json, manifest.json, caveman, git-commit-report, ide-config-adapter
 │   └── workspace/                       # Reusable .agents/ project template (skills.json, rules, workflows)
 │
 ├── scripts/                             # Cross-platform installation & deployment automation
@@ -169,11 +171,13 @@ See [docs/web-hub.md](docs/web-hub.md) for classifier heuristics, API endpoints,
 | JetBrains IDEs | IDE Stub | `idea` / `studio` | `ide/stubs/jetbrains/.ideavimrc` | `~/.ideavimrc` (`%USERPROFILE%\.ideavimrc` on Windows) |
 | Neovim (`>= 0.10`) | IDE Stub | `nvim` | `ide/stubs/neovim/init.lua` | `~/.config/nvim/init.lua` / `%LOCALAPPDATA%\nvim\init.lua` |
 | Zed | IDE Stub | `zed` | `ide/stubs/zed/settings.json` | `~/.config/zed/settings.json` / `%APPDATA%\Zed\settings.json` |
-| Antigravity Agent | AI Agent | `agy` | `AGENTS.md`, `agent/antigravity/`, `agent/mcp/` | `~/.gemini/GEMINI.md`, `~/.gemini/config/` |
-| OpenCode | AI Agent | `opencode` | `agent/opencode/*` | `~/.config/opencode/` |
-| CommandCode | AI Agent | `opencode` | `agent/commandcode/*` | `~/.opencode/` |
+| Antigravity Agent | AI Agent | `agy` | `AGENTS.md`, `agent/antigravity/`, `agent/mcp/` | `~/.gemini/GEMINI.md` (symlink -> `~/.agents/AGENTS.md`), `~/.gemini/config/` |
+| Centralized Agent Hub | AI Agent | Cross-tool | `AGENTS.md`, `agent/commands/`, `agent/skills/` | `~/.agents/` (`AGENTS.md`, `commands/`, `skills/`) |
+| OpenCode | AI Agent | `opencode` | `agent/opencode/*` | `~/.config/opencode/` (`AGENTS.md` & `commands` linked) |
+| CommandCode | AI Agent | `cmdc` / `opencode` | `agent/commandcode/*` | `~/.commandcode/` & `~/.opencode/` (`AGENTS.md` & `commands` linked) |
+| Claude Code | AI Agent | `claude` | `agent/claude/CLAUDE.md` | `~/.claude/` (`CLAUDE.md` `@`-imports, `commands` & skills linked) |
 | Project `.agents/` | Workspace | Any agent | `agent/workspace/*` | `<project-root>/.agents/` |
-| Claude Code / Codex / Copilot | AI Agent | CLI / IDE | `AGENTS.md`, `.editorconfig` | Project root or user global rules |
+| Codex / Cursor / Windsurf | AI Agent | CLI / IDE | `AGENTS.md`, `.editorconfig` | Project root or user global rules |
 
 ---
 

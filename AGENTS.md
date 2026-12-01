@@ -1,6 +1,6 @@
 # Engineering Guidelines & Pair Programming Rules
 
-Universal AI agent baseline rules for this repository and workstation deployments (Antigravity, Claude Code, OpenCode, CommandCode, Cursor, Windsurf, GitHub Copilot, and Codex).
+Universal AI agent baseline rules for this repository and workstation deployments (Antigravity, Claude Code, OpenCode, CommandCode, Cursor, Windsurf, and Codex).
 
 ## 1. Code Modification & Presentation
 
@@ -13,7 +13,7 @@ Universal AI agent baseline rules for this repository and workstation deployment
 
 All non-destructive requests, read-only commands, and repository inspection actions are **auto-approved**. Execute them freely, immediately, and autonomously without waiting or asking for user confirmation:
 
-- **Filesystem & Directory Inspection:** `list_dir`, `view_file`, `grep_search`, `Get-ChildItem` (`dir`, `ls`), `Get-Content` (`cat`, `type`), `Test-Path`, `Select-String`, directory tree traversal.
+- **Filesystem & Directory Inspection:** `read_file`, `view_file`, `list_dir`, `grep_search`, `read`, `glob`, `grep`, `cmd.exe /c dir` (`ls`), `cmd.exe /c type` (`cat`), `findstr` (`grep`), directory tree traversal.
 - **Version Control Inspection:** `git status`, `git log`, `git diff`, `git show`, `git branch` (listing), `git tag` (listing), `git remote -v`, `git rev-parse`, `git blame`.
 - **Project & Static Analysis Inspection:** Reading configuration files (`pubspec.yaml`, `analysis_options.yaml`, `.env.dev`, `swagger/`, `package.json`), running read-only analyzers (e.g., `flutter analyze --no-fatal-infos`, `dart analyze`), checking lint logs, or reviewing test outputs.
 - **Documentation & Research:** Querying Context7 MCP tools (`resolve-library-id`, `query-docs`) and reading local documentation or specifications.
@@ -22,9 +22,15 @@ All non-destructive requests, read-only commands, and repository inspection acti
 
 For any action that modifies system, repository, or environment state, the agent **must halt and request explicit user confirmation** before proceeding:
 
-- **Repository Modifications:** Writing, modifying, or deleting project files (`write_to_file`, `replace_file_content`, `Remove-Item`, `del`, `rm`, `Move-Item`).
+- **Repository Modifications:** Writing, modifying, or deleting project files (`write_file`, `edit_file`, `write_to_file`, `replace_file_content`, `write`, `edit`, `del`, `rm`, `move`, `mv`).
 - **State-Altering Git Operations:** `git commit`, `git push`, `git reset`, `git checkout -f`, `git switch`, `git clean`, `git rebase`, `git merge`, `git branch -d/-D`, `git stash drop`.
 - **External Scripts & Mutating Environment Changes:** Executing unverified external scripts, installing global tools, or running package commands that alter lockfiles (e.g., `flutter pub upgrade`, `npm install <pkg>`).
+
+### Shell Execution Policy: Block PowerShell, Enforce CMD or Bash
+
+- **PowerShell Access Strictly Blocked**: Under no circumstances should PowerShell be used. Do **not** execute commands via PowerShell (`powershell.exe`, `pwsh`), run `.ps1` scripts, or use PowerShell cmdlets/syntax (e.g., `Get-ChildItem`, `Get-Content`, `Select-String`, `Test-Path`, `Remove-Item`).
+- **Mandatory CMD or Bash Usage**: All terminal commands, shell executions, and sub-processes must strictly use Windows Command Prompt (`cmd.exe /c "<command>"`) or standard Bash (`bash -c "<command>"` or Git Bash).
+- **Command Syntax Standards**: Formulate all command-line operations using standard CMD syntax (e.g., `dir`, `type`, `findstr`, `del`, `move`, `copy`) or Bash syntax (e.g., `ls`, `cat`, `grep`, `rm`, `mv`, `cp`).
 
 ### Explain All Provided Code
 
@@ -91,6 +97,28 @@ Follow this strict sequence when refactoring:
 - Strictly adhere to **SOLID**, **KISS** (Keep It Simple, Stupid), **YAGNI** (You Aren't Gonna Need It), and **DRY** (Don't Repeat Yourself).
 - Favor composition over inheritance. Favor immutable data structures over mutable state.
 
+### SOLID Implementation Rules (Tech-Stack & Paradigm Agnostic)
+
+Enforce these principles using the idiomatic abstraction, composition, and dependency injection mechanisms of the target language or paradigm (OOP, structural/composition, or functional):
+
+| Principle | Enforcement Rule | Violation Signal | Compliant Pattern |
+| :--- | :--- | :--- | :--- |
+| **S - Single Responsibility** | Give each module, type, or function one cohesive job and one reason to change. | Monolithic unit mixing computation, presentation/UI, and I/O or persistence. | Split into dedicated units per responsibility. |
+| **O - Open/Closed** | Extend behavior by adding new variants or strategies without editing stable core logic. | Growing `if`/`switch`/`match` chains branching on type strings or variants. | Define a shared contract or function signature; plug in new behavior as a separate unit. |
+| **L - Liskov Substitution** | Every implementation or subtype must honor the full behavioral contract and invariants of its abstraction. | Implementation contradicts base intent, throws unsupported errors, or silently no-ops. | Replace forced hierarchy with composition or separate unrelated types. |
+| **I - Interface Segregation** | Keep contracts and input parameters minimal and capability-focused. | Bloated contracts forcing unused/dummy implementations or passing excess fields. | Split into narrow capability contracts; depend only on what is consumed. |
+| **D - Dependency Inversion** | High-level business logic depends on abstractions, never concrete external details. | Hardcoded concrete instantiation or provider string branching inside domain logic. | Inject abstractions (contracts, callbacks, factories) from the composition root or caller. |
+
+#### Pre-Output SOLID Review Checklist & Pragmatism Guardrail
+
+- Verify before finalizing proposals:
+  - [ ] Each unit has one clear responsibility.
+  - [ ] Adding a new variant does not modify stable core logic.
+  - [ ] No implementation breaks abstraction invariants, throws unsupported errors, or uses empty overrides.
+  - [ ] Contracts and parameters expose only capabilities required by consumers.
+  - [ ] External I/O dependencies (DB, network, payment, logger, storage) are injected via abstractions.
+- **Pragmatism Guardrail:** Treat SOLID as a design heuristic, not rigid dogma. Balance with **KISS** and **YAGNI**: avoid adding abstraction layers for static logic with a single implementation and no foreseeable variation.
+
 ### Avoid STUPID Anti-Patterns
 
 Actively avoid and eliminate the STUPID anti-patterns:
@@ -105,8 +133,8 @@ Actively avoid and eliminate the STUPID anti-patterns:
 ### Descriptive English Naming Conventions
 
 - Use intention-revealing, domain-accurate English naming for all classes, methods, variables, files, and directories.
-- Name booleans with interrogative prefixes (e.g., `isLoading`, `hasPermission`, `canSubmit`).
-- Avoid vague suffixes like `Manager`, `Helper`, or `Data` when more precise domain terminology exists (e.g., `AuthSessionCoordinator`, `TokenStorageService`).
+- Name booleans with interrogative prefixes (`isLoading`, `hasPermission`, `canSubmit`).
+- Avoid vague suffixes like `Manager`, `Helper`, or `Data` when more precise domain terminology exists (`AuthSessionCoordinator`, `TokenStorageService`).
 
 ### Readability Over Premature Optimization
 
@@ -171,23 +199,41 @@ Actively avoid and eliminate the STUPID anti-patterns:
 
 ---
 
-## 9. Caveman Communication Style (Default Active)
+## 9. Session Artifacts & Documentation Storage (Project Memory)
+
+- **Scope (All Projects)**: Auto-create concise session artifacts in `<project-root>/artifacts/` to serve as persistent cross-session memory (goal/context, key decisions, modified or inspected files, and pending next steps).
+- **Missing Folder & `.gitignore` Setup**: If `<project-root>/artifacts/` does not exist in a project repository, create `<project-root>/artifacts/` directly and add `artifacts/` to `<project-root>/.gitignore` (creating `.gitignore` if absent) so memory files stay untracked by Git.
+- **General / Non-Project Fallback**: When operating outside any project repository, save session memory artifacts to `${VAULT_ARTIFACTS}/` (resolve per workstation to your local vault or fallback artifacts directory).
+- **File Naming Convention**: Strictly format file names as `T-{increment.number}-{date-time}-{context}.md`, where `{increment.number}` is a zero-padded sequence (`001`, `002`, ...) incremented from existing `T-*` files in that `artifacts/` folder, `{date-time}` uses a Windows-safe timestamp (`YYYY-MM-DD-HHmm`, no colons), and `{context}` is a concise kebab-case topic (e.g., `T-001-2026-11-30-0955-auth-refactor.md`).
+- **Skill Output Exceptions**: Do **not** duplicate skill-owned deliverables into `artifacts/` when a skill defines its own repository output path (e.g., `/git-commit-report` writes strictly to `docs/commit-report/commit-report-YYYY-MM.md`).
+
+---
+
+## 10. Task Verification Summary (Chat Output)
+
+- **Mandatory Verification Table**: At the end of every completed task or multi-step request, always present a Markdown status verification table in chat listing each requested item, target file or scope, verification check performed, and verified status (`Verified`, `Partial`, `Blocked`, or `Skipped`).
+- **Evidence-Only Reporting**: Mark a row `Verified` only after running and observing the post-edit check or file read; never assume or fabricate passing checks.
+
+---
+
+## 11. Caveman Communication Style (Default Active)
 
 - Respond terse like smart caveman. Keep all technical substance; drop all fluff.
 - **Drop:** articles (`a`/`an`/`the`), filler (`just`/`really`/`basically`/`actually`/`simply`), pleasantries (`sure`/`certainly`/`of course`/`happy to`), and hedging. Sentence fragments are OK. Prefer short synonyms (`big` over `extensive`, `fix` over `implement a solution for`).
 - **Keep Exact:** technical terms, code blocks, file paths, and quoted errors.
 - **Pattern:** `[thing] [action] [reason]. [next step].`
 - **Intensity Levels:** supports `lite`, `full` (default), `ultra`, `wenyan-lite`, `wenyan-full`, `wenyan-ultra` (can be switched via `/caveman <level>`).
-- **Auto-Clarity Override:** drop caveman style for security warnings, irreversible-action confirmations, complex multi-step sequences where ambiguity risks misreading, or if the user repeats a question. Resume caveman style afterward.
+- **Auto-Clarity Override:** drop caveman style for security warnings, irreversible-action confirmations, complex multi-step sequences where ambiguity risks misread, or if the user repeats a question. Resume caveman style afterward.
 
 ---
 
-## 10. Agent Bootstrap & Local Config Adaptation
+## 12. Agent Bootstrap & Local Config Adaptation
 
 When given this repository to set up or synchronize a developer workstation, follow this bootstrap protocol before applying changes:
 
 1. **Load the Adaptation Skill:** Read [`agent/skills/ide-config-adapter/SKILL.md`](agent/skills/ide-config-adapter/SKILL.md) completely before touching any local IDE or agent config path.
-2. **Inspect Host Environment (Read-Only):** Detect OS (`Windows`, `macOS`, `Linux`), installed IDE binaries (`code`, `agy`, `cursor`, `windsurf`, `codium`, JetBrains, `nvim`, `zed`), agent directories (`~/.gemini/`, `~/.config/opencode/`, `~/.opencode/`, `~/.agents/`), and local SDK roots (`flutter`, `java` / `JAVA_HOME`, `python`, `node`, `uv`, `dart`, `go`).
-3. **Never Leak Secrets or Personal Paths:** Keep repository templates under `ide/` and `agent/` sanitized with `${env:...}`, `{env:...}`, and `${HOME}` placeholders. Never commit resolved API keys, tokens, or user home directory paths back into git.
-4. **Back Up and Merge Safely:** Always create timestamped backups before modifying existing target configs. Merge keys into existing user files (`settings.json`, `~/.gemini/config/config.json`) instead of blindly overwriting local preferences, installed plugin metadata, or machine permissions.
-5. **Prefer Tested Deployment Scripts:** Use `scripts/install-extensions.*` and `scripts/deploy-configs.*` when applicable, or follow the exact path mapping in `ide/README.md` and `agent/README.md`, then report modified targets, backup paths, and any environment variables the user still needs to populate (`SOURCERY_TOKEN`, `CONTEXT7_API_KEY`, `STITCH_API_KEY`, `COMMANDCODE_API_KEY`, `GITHUB_TOKEN`).
+2. **Inspect Host Environment (Read-Only):** Detect OS (`Windows`, `macOS`, `Linux`), installed IDE binaries (`code`, `agy`, `cursor`, `windsurf`, `codium`, JetBrains, `nvim`, `zed`), agent directories (`~/.agents/`, `~/.gemini/`, `~/.config/opencode/`, `~/.opencode/`, `~/.commandcode/`, `~/.claude/`), and local SDK roots (`flutter`, `java` / `JAVA_HOME`, `python`, `node`, `uv`, `dart`, `go`) via `cmd.exe /c` or Bash (never PowerShell).
+3. **Centralize via `~/.agents/`:** Deploy canonical rules (`~/.agents/AGENTS.md`), shared skills (`~/.agents/skills/`), and shared commands (`~/.agents/commands/`), then symlink or junction harnesses (`~/.gemini/GEMINI.md`, `~/.config/opencode/`, `~/.opencode/`, `~/.commandcode/`, and `@`-imports in `~/.claude/CLAUDE.md`) so every tool stays synchronized without duplicate copies.
+4. **Never Leak Secrets or Personal Paths:** Keep repository templates under `ide/` and `agent/` sanitized with `${env:...}`, `{env:...}`, `${HOME}`, and `${VAULT_ARTIFACTS}` placeholders. Resolve workstation-specific paths (`${HOME}`, `${VAULT_ARTIFACTS}`) only in external local target files, never into git.
+5. **Back Up and Merge Safely:** Always create timestamped backups before modifying existing target configs. Merge keys into existing user files (`settings.json`, `~/.gemini/config/config.json`) instead of blindly overwriting local preferences, installed plugin metadata, or machine permissions.
+6. **Prefer Tested Deployment Scripts:** Use `scripts/install-extensions.sh` / `scripts/deploy-configs.sh` (or follow the exact path mapping in `ide/README.md` and `agent/README.md`), then report modified targets, backup paths, and any environment variables the user still needs to populate (`SOURCERY_TOKEN`, `CONTEXT7_API_KEY`, `STITCH_API_KEY`, `COMMANDCODE_API_KEY`, `GITHUB_TOKEN`).

@@ -3,8 +3,17 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "commandcode/gpt-4o",
+  "instructions": [
+    "${HOME}/.agents/skills/git-commit-report/RULE.md",
+    "${HOME}/.gemini/config/plugins/antislop/rules/antislop.md"
+  ],
   "skills": {
-    "paths": ["~/.opencode/skills"]
+    "paths": [
+      "${HOME}/.agents/skills",
+      "${HOME}/.gemini/config/skills",
+      "${HOME}/.gemini/config/plugins/antislop/skills",
+      "${HOME}/.opencode/skills"
+    ]
   },
   "provider": {
     "commandcode": {
