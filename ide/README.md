@@ -37,9 +37,9 @@ Use the cross-platform scripts in `scripts/` rather than editing target director
 ```
 
 ```bash
-# macOS / Linux: install missing extensions and deploy settings
-./scripts/install-extensions.sh --ide auto --missing
-./scripts/deploy-configs.sh --target ide --ide auto
+# macOS / Linux: install missing extensions and deploy settings (resolves SDKs & HOME)
+bash scripts/install-extensions.sh --ide auto --missing
+bash scripts/deploy-configs.sh --target ide --ide auto --resolve-paths
 ```
 
 For project-level contributor prompts, copy `ide/extensions.json` to `<your-project>/.vscode/extensions.json`.
@@ -56,7 +56,7 @@ For project-level contributor prompts, copy `ide/extensions.json` to `<your-proj
 
 VS Code user `settings.json` does not expand `${env:...}` variables inside most extension settings. After copying `ide/settings.json` to your local User folder, resolve these placeholders in one of three ways:
 
-1. Run `scripts/deploy-configs.ps1 -ResolvePaths` to detect `flutter` and `java` on `PATH` and substitute `${env:FLUTTER_ROOT}` and `${env:JAVA_HOME}` in the deployed copy.
+1. Run `bash scripts/deploy-configs.sh --resolve-paths` (or `scripts/deploy-configs.ps1 -ResolvePaths` on Windows) to detect `flutter` and `java` on `PATH` (or macOS `/opt/homebrew/bin`, `/usr/libexec/java_home`, Android Studio JBR) and substitute `${env:FLUTTER_ROOT}` and `${env:JAVA_HOME}` in the deployed copy.
 2. Point an AI agent at `agent/skills/ide-config-adapter/SKILL.md` to inspect your OS and SDK paths and merge the settings safely.
 3. Edit the deployed local `settings.json` directly with your machine paths and token. Never commit resolved tokens or personal paths back to this repository.
 

@@ -19,7 +19,7 @@ Deploy into a project repository via script:
 
 ```bash
 # macOS / Linux
-./scripts/deploy-configs.sh --target workspace --workspace path/to/your-project
+bash scripts/deploy-configs.sh --target workspace --workspace path/to/your-project --resolve-paths
 ```
 
-If your host agent does not expand `${HOME}` in `.agents/skills.json`, use `-ResolvePaths` (or `agent/skills/ide-config-adapter`) to substitute your local home directory in the deployed project copy.
+If your host agent does not expand `${HOME}` in `.agents/skills.json`, use `--resolve-paths` / `-ResolvePaths` (or `agent/skills/ide-config-adapter`) to substitute your local home directory in the deployed project copy.

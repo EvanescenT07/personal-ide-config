@@ -13,7 +13,7 @@ Universal AI agent baseline rules for this repository and workstation deployment
 
 All non-destructive requests, read-only commands, and repository inspection actions are **auto-approved**. Execute them freely, immediately, and autonomously without waiting or asking for user confirmation:
 
-- **Filesystem & Directory Inspection:** `read_file`, `view_file`, `list_dir`, `grep_search`, `read`, `glob`, `grep`, `cmd.exe /c dir` (`ls`), `cmd.exe /c type` (`cat`), `findstr` (`grep`), directory tree traversal.
+- **Filesystem & Directory Inspection:** `read_file`, `view_file`, `list_dir`, `grep_search`, `read`, `glob`, `grep`, `ls`, `cat`, `grep` (macOS/Linux native POSIX shell) or `cmd.exe /c dir`, `cmd.exe /c type`, `findstr` (Windows), directory tree traversal.
 - **Version Control Inspection:** `git status`, `git log`, `git diff`, `git show`, `git branch` (listing), `git tag` (listing), `git remote -v`, `git rev-parse`, `git blame`.
 - **Project & Static Analysis Inspection:** Reading configuration files (`pubspec.yaml`, `analysis_options.yaml`, `.env.dev`, `swagger/`, `package.json`), running read-only analyzers (e.g., `flutter analyze --no-fatal-infos`, `dart analyze`), checking lint logs, or reviewing test outputs.
 - **Documentation & Research:** Querying Context7 MCP tools (`resolve-library-id`, `query-docs`) and reading local documentation or specifications.
@@ -26,11 +26,11 @@ For any action that modifies system, repository, or environment state, the agent
 - **State-Altering Git Operations:** `git commit`, `git push`, `git reset`, `git checkout -f`, `git switch`, `git clean`, `git rebase`, `git merge`, `git branch -d/-D`, `git stash drop`.
 - **External Scripts & Mutating Environment Changes:** Executing unverified external scripts, installing global tools, or running package commands that alter lockfiles (e.g., `flutter pub upgrade`, `npm install <pkg>`).
 
-### Shell Execution Policy: Block PowerShell, Enforce CMD or Bash
+### Shell Execution Policy: POSIX on macOS/Linux, CMD or Bash on Windows (Block PowerShell)
 
-- **PowerShell Access Strictly Blocked**: Under no circumstances should PowerShell be used. Do **not** execute commands via PowerShell (`powershell.exe`, `pwsh`), run `.ps1` scripts, or use PowerShell cmdlets/syntax (e.g., `Get-ChildItem`, `Get-Content`, `Select-String`, `Test-Path`, `Remove-Item`).
-- **Mandatory CMD or Bash Usage**: All terminal commands, shell executions, and sub-processes must strictly use Windows Command Prompt (`cmd.exe /c "<command>"`) or standard Bash (`bash -c "<command>"` or Git Bash).
-- **Command Syntax Standards**: Formulate all command-line operations using standard CMD syntax (e.g., `dir`, `type`, `findstr`, `del`, `move`, `copy`) or Bash syntax (e.g., `ls`, `cat`, `grep`, `rm`, `mv`, `cp`).
+- **PowerShell Access Strictly Blocked (All OS)**: Under no circumstances should PowerShell be used. Do **not** execute commands via PowerShell (`powershell.exe`, `pwsh`), run `.ps1` scripts, or use PowerShell cmdlets/syntax (e.g., `Get-ChildItem`, `Get-Content`, `Select-String`, `Test-Path`, `Remove-Item`).
+- **macOS & Linux (Native POSIX Shell)**: Execute commands directly in the native POSIX shell (`zsh` or `bash`, preserving login `PATH` entries such as `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, and version managers) using standard UNIX utilities (`ls`, `cat`, `grep`, `find`, `rm`, `mv`, `cp`). Never invoke Windows `cmd.exe`.
+- **Windows (CMD or Git Bash)**: Execute all terminal commands and sub-processes strictly via Windows Command Prompt (`cmd.exe /c "<command>"`) or Git Bash (`bash -c "<command>"`) using standard CMD (`dir`, `type`, `findstr`, `del`, `move`, `copy`) or Bash syntax.
 
 ### Explain All Provided Code
 
@@ -232,8 +232,8 @@ Actively avoid and eliminate the STUPID anti-patterns:
 When given this repository to set up or synchronize a developer workstation, follow this bootstrap protocol before applying changes:
 
 1. **Load the Adaptation Skill:** Read [`agent/skills/ide-config-adapter/SKILL.md`](agent/skills/ide-config-adapter/SKILL.md) completely before touching any local IDE or agent config path.
-2. **Inspect Host Environment (Read-Only):** Detect OS (`Windows`, `macOS`, `Linux`), installed IDE binaries (`code`, `agy`, `cursor`, `windsurf`, `codium`, JetBrains, `nvim`, `zed`), agent directories (`~/.agents/`, `~/.gemini/`, `~/.config/opencode/`, `~/.opencode/`, `~/.commandcode/`, `~/.claude/`), and local SDK roots (`flutter`, `java` / `JAVA_HOME`, `python`, `node`, `uv`, `dart`, `go`) via `cmd.exe /c` or Bash (never PowerShell).
+2. **Inspect Host Environment (Read-Only):** Detect OS (`Windows`, `macOS`, `Linux`) and CPU architecture (`arm64` vs `x86_64` on macOS), installed IDE binaries or macOS `/Applications/*.app` bundles (`code`, `agy`, `cursor`, `windsurf`, `codium`, JetBrains, `nvim`, `zed`), agent directories (`~/.agents/`, `~/.gemini/`, `~/.config/opencode/`, `~/.opencode/`, `~/.commandcode/`, `~/.claude/`), and local SDK roots (`flutter`, `java` / `JAVA_HOME`, `python`, `node`, `uv`, `dart`, `go`) via native `zsh`/`bash` on macOS/Linux or `cmd.exe /c` / Git Bash on Windows (never PowerShell).
 3. **Centralize via `~/.agents/`:** Deploy canonical rules (`~/.agents/AGENTS.md`), shared skills (`~/.agents/skills/`), and shared commands (`~/.agents/commands/`), then symlink or junction harnesses (`~/.gemini/GEMINI.md`, `~/.config/opencode/`, `~/.opencode/`, `~/.commandcode/`, and `@`-imports in `~/.claude/CLAUDE.md`) so every tool stays synchronized without duplicate copies.
 4. **Never Leak Secrets or Personal Paths:** Keep repository templates under `ide/` and `agent/` sanitized with `${env:...}`, `{env:...}`, `${HOME}`, and `${VAULT_ARTIFACTS}` placeholders. Resolve workstation-specific paths (`${HOME}`, `${VAULT_ARTIFACTS}`) only in external local target files, never into git.
 5. **Back Up and Merge Safely:** Always create timestamped backups before modifying existing target configs. Merge keys into existing user files (`settings.json`, `~/.gemini/config/config.json`) instead of blindly overwriting local preferences, installed plugin metadata, or machine permissions.
-6. **Prefer Tested Deployment Scripts:** Use `scripts/install-extensions.sh` / `scripts/deploy-configs.sh` (or follow the exact path mapping in `ide/README.md` and `agent/README.md`), then report modified targets, backup paths, and any environment variables the user still needs to populate (`SOURCERY_TOKEN`, `CONTEXT7_API_KEY`, `STITCH_API_KEY`, `COMMANDCODE_API_KEY`, `GITHUB_TOKEN`).
+6. **Prefer Tested Deployment Scripts:** Use `bash scripts/install-extensions.sh` / `bash scripts/deploy-configs.sh` (works immediately after `git clone` even before `chmod +x`, or follow the exact path mapping in `ide/README.md` and `agent/README.md`), then report modified targets, backup paths, and any environment variables the user still needs to populate (`SOURCERY_TOKEN`, `CONTEXT7_API_KEY`, `STITCH_API_KEY`, `COMMANDCODE_API_KEY`, `GITHUB_TOKEN`).

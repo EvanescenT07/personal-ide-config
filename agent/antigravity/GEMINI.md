@@ -11,7 +11,7 @@ Canonical global engineering rules live in [`../../AGENTS.md`](../../AGENTS.md).
 
 ## Active Policy Summary (Synced with `AGENTS.md`)
 
-1. Read-only inspection first; never mutate repository files or run destructive commands without explicit user confirmation. Enforce `cmd.exe /c` or Bash on Windows (PowerShell strictly blocked).
+1. Read-only inspection first; never mutate repository files or run destructive commands without explicit user confirmation. Use native `zsh`/`bash` on macOS/Linux and `cmd.exe /c` or Git Bash on Windows (PowerShell strictly blocked).
 2. Senior pair-programming critique; reject flawed assumptions and propose cleaner alternatives.
 3. Three-step legacy refactoring: readable, maintainable, flexible.
 4. SOLID (with enforcement table and review checklist), KISS, YAGNI, DRY; eliminate STUPID anti-patterns; descriptive English naming.

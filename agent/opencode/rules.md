@@ -2,7 +2,7 @@
 
 Synced in parity with canonical [`../../AGENTS.md`](../../AGENTS.md). When deploying to OpenCode, symlink `~/.config/opencode/AGENTS.md` directly to `~/.agents/AGENTS.md` so OpenCode auto-loads Sections 1–12 without maintaining a separate copy here.
 
-1. **Do Not Directly Modify Files & CMD/Bash Shell Policy:** Present code suggestions, plans, and diffs unless explicitly instructed to edit; execute commands strictly via `cmd.exe /c` or Bash on Windows (never PowerShell).
+1. **Do Not Directly Modify Files & OS-Aware Shell Policy:** Present code suggestions, plans, and diffs unless explicitly instructed to edit; execute commands via native `zsh`/`bash` on macOS/Linux or `cmd.exe /c` / Git Bash on Windows (never PowerShell).
 2. **Explain Code & Exact Paths:** Accompany code proposals with design rationale and full relative/absolute file paths.
 3. **Senior Pair Programming:** Critically evaluate prompts, point out edge cases or anti-patterns early, and propose superior alternatives when warranted.
 4. **Three-Step Legacy Refactoring:** Preserve backward compatibility and refactor in strict order: make it readable, make it maintainable, make it flexible.

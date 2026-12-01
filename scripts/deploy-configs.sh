@@ -22,6 +22,7 @@ STAT_SKIPPED=0
 STAT_ERRORS=0
 UNRESOLVED_VARS=$'\n'
 TRANSFORMED_LINE=""
+REPLACED_VALUE=""
 
 print_usage() {
     cat <<'EOF'
@@ -61,6 +62,42 @@ ide_to_folder() {
         codium)      printf 'VSCodium' ;;
         *)           return 1 ;;
     esac
+}
+
+ide_macos_app_name() {
+    case "$1" in
+        vscode)      printf 'Visual Studio Code.app' ;;
+        antigravity) printf 'Antigravity.app' ;;
+        cursor)      printf 'Cursor.app' ;;
+        windsurf)    printf 'Windsurf.app' ;;
+        codium)      printf 'VSCodium.app' ;;
+        *)           return 1 ;;
+    esac
+}
+
+is_ide_installed() {
+    local key="$1"
+    local cli_bin
+    cli_bin="$(ide_to_cli "$key")"
+    local folder
+    folder="$(ide_to_folder "$key")"
+
+    if command -v "$cli_bin" >/dev/null 2>&1 || [[ -d "${IDE_CONFIG_BASE}/${folder}" ]]; then
+        return 0
+    fi
+
+    if [[ "$OS_NAME" == "Darwin" ]]; then
+        local app_name
+        app_name="$(ide_macos_app_name "$key")"
+        if [[ -d "/Applications/${app_name}" || -d "${HOME}/Applications/${app_name}" ]]; then
+            return 0
+        fi
+        if [[ -x "/Applications/${app_name}/Contents/Resources/app/bin/${cli_bin}" || -x "${HOME}/Applications/${app_name}/Contents/Resources/app/bin/${cli_bin}" ]]; then
+            return 0
+        fi
+    fi
+
+    return 1
 }
 
 ide_display_name() {
@@ -132,16 +169,10 @@ resolve_symlink_chain() {
     printf '%s/%s\n' "$dir" "$(basename "$current")"
 }
 
-find_flutter_root() {
-    if [[ -n "${FLUTTER_ROOT:-}" && -d "${FLUTTER_ROOT}" ]]; then
-        printf '%s\n' "$FLUTTER_ROOT"
-        return 0
-    fi
-    if ! command -v flutter >/dev/null 2>&1; then
-        return 0
-    fi
+resolve_flutter_from_bin() {
+    local raw_bin="$1"
     local bin_path
-    bin_path="$(resolve_symlink_chain "$(command -v flutter)")"
+    bin_path="$(resolve_symlink_chain "$raw_bin")"
     local bin_dir
     bin_dir="$(dirname "$bin_path")"
     if [[ "$(basename "$bin_dir")" == "bin" ]]; then
@@ -149,7 +180,39 @@ find_flutter_root() {
         candidate="$(dirname "$bin_dir")"
         if [[ -d "$candidate" ]]; then
             printf '%s\n' "$candidate"
+            return 0
         fi
+    fi
+    return 1
+}
+
+find_flutter_root() {
+    if [[ -n "${FLUTTER_ROOT:-}" && -d "${FLUTTER_ROOT}" ]]; then
+        printf '%s\n' "$FLUTTER_ROOT"
+        return 0
+    fi
+    if command -v flutter >/dev/null 2>&1; then
+        if resolve_flutter_from_bin "$(command -v flutter)"; then
+            return 0
+        fi
+    fi
+    if [[ "$OS_NAME" == "Darwin" ]]; then
+        local mac_candidates=(
+            "/opt/homebrew/bin/flutter"
+            "/usr/local/bin/flutter"
+            "${HOME}/fvm/default/bin/flutter"
+            "${HOME}/development/flutter/bin/flutter"
+            "${HOME}/dev/flutter/bin/flutter"
+            "${HOME}/flutter/bin/flutter"
+        )
+        local cand
+        for cand in "${mac_candidates[@]}"; do
+            if [[ -x "$cand" ]]; then
+                if resolve_flutter_from_bin "$cand"; then
+                    return 0
+                fi
+            fi
+        done
     fi
 }
 
@@ -165,6 +228,21 @@ find_java_home() {
             printf '%s\n' "$mac_java"
             return 0
         fi
+    fi
+    if [[ "$OS_NAME" == "Darwin" ]]; then
+        local mac_java_homes=(
+            "/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home"
+            "/usr/local/opt/openjdk/libexec/openjdk.jdk/Contents/Home"
+            "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+            "${HOME}/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+        )
+        local jhome
+        for jhome in "${mac_java_homes[@]}"; do
+            if [[ -d "$jhome" && ( -f "${jhome}/release" || -x "${jhome}/bin/java" ) ]]; then
+                printf '%s\n' "$jhome"
+                return 0
+            fi
+        done
     fi
     if ! command -v java >/dev/null 2>&1; then
         return 0
@@ -200,6 +278,19 @@ json_escape() {
     printf '%s' "$val"
 }
 
+replace_literal() {
+    local input="$1"
+    local needle="$2"
+    local replacement="$3"
+    local out=""
+    local rest="$input"
+    while [[ "$rest" == *"$needle"* ]]; do
+        out="${out}${rest%%"$needle"*}${replacement}"
+        rest="${rest#*"$needle"}"
+    done
+    REPLACED_VALUE="${out}${rest}"
+}
+
 transform_template_line() {
     local line="$1"
     local is_json="$2"
@@ -212,7 +303,8 @@ transform_template_line() {
             if [[ "$is_json" -eq 1 ]]; then
                 esc_home="$(json_escape "$HOME")"
             fi
-            line="${line//\$\{HOME\}/$esc_home}"
+            replace_literal "$line" '${HOME}' "$esc_home"
+            line="$REPLACED_VALUE"
         fi
 
         if [[ "$line" == *'${VAULT_ARTIFACTS}'* ]]; then
@@ -221,7 +313,8 @@ transform_template_line() {
                 if [[ "$is_json" -eq 1 ]]; then
                     esc_vault="$(json_escape "$VAULT_ARTIFACTS")"
                 fi
-                line="${line//\$\{VAULT_ARTIFACTS\}/$esc_vault}"
+                replace_literal "$line" '${VAULT_ARTIFACTS}' "$esc_vault"
+                line="$REPLACED_VALUE"
             else
                 record_unresolved_var "VAULT_ARTIFACTS"
             fi
@@ -235,20 +328,21 @@ transform_template_line() {
             local prefix="${rest%%"$full_match"*}"
             rest="${rest#*"$full_match"}"
 
-            local replacement=""
+            local raw_val=""
             if [[ "$var_name" == "FLUTTER_ROOT" ]]; then
-                if [[ -n "$RESOLVED_FLUTTER_ROOT" ]]; then
-                    replacement="$(json_escape "$RESOLVED_FLUTTER_ROOT")"
-                fi
+                raw_val="$RESOLVED_FLUTTER_ROOT"
             elif [[ "$var_name" == "JAVA_HOME" ]]; then
-                if [[ -n "$RESOLVED_JAVA_HOME" ]]; then
-                    replacement="$(json_escape "$RESOLVED_JAVA_HOME")"
-                fi
+                raw_val="$RESOLVED_JAVA_HOME"
             else
-                local env_val=""
-                env_val="$(printenv "$var_name" 2>/dev/null || true)"
-                if [[ -n "$env_val" ]]; then
-                    replacement="$(json_escape "$env_val")"
+                raw_val="$(printenv "$var_name" 2>/dev/null || true)"
+            fi
+
+            local replacement=""
+            if [[ -n "$raw_val" ]]; then
+                if [[ "$is_json" -eq 1 ]]; then
+                    replacement="$(json_escape "$raw_val")"
+                else
+                    replacement="$raw_val"
                 fi
             fi
 
@@ -272,11 +366,13 @@ resolve_template_file() {
     local line=""
 
     while IFS= read -r line; do
+        line="${line%$'\r'}"
         transform_template_line "$line" "$is_json"
         output="${output}${TRANSFORMED_LINE}"$'\n'
     done < "$src"
 
     if [[ -n "$line" ]]; then
+        line="${line%$'\r'}"
         transform_template_line "$line" "$is_json"
         output="${output}${TRANSFORMED_LINE}"
     fi
@@ -414,6 +510,68 @@ deploy_directory_tree() {
         fi
         deploy_single_file "$src_file" "${dest_dir}/${rel_path}" "$allow_resolve"
     done < <(find "$clean_src" -type f ! -name 'README.md' | sort)
+}
+
+deploy_commandcode_settings() {
+    local src="$1"
+    local dest="$2"
+
+    case "$OS_NAME" in
+        MINGW*|MSYS*|CYGWIN*)
+            deploy_single_file "$src" "$dest" 0
+            return
+            ;;
+    esac
+
+    if [[ ! -f "$src" ]]; then
+        printf '[WARN] Missing template source: %s\n' "$src" >&2
+        STAT_ERRORS=$((STAT_ERRORS + 1))
+        return
+    fi
+
+    local exists=0
+    if [[ -e "$dest" || -L "$dest" ]]; then
+        exists=1
+    fi
+    local backup_path="${dest}.bak.${RUN_TIMESTAMP}"
+
+    if [[ $DRY_RUN -eq 1 ]]; then
+        if [[ $exists -eq 1 && $NO_BACKUP -eq 0 ]]; then
+            printf '  [DRY-RUN] Backup : %s -> %s\n' "$dest" "$backup_path"
+            STAT_BACKED_UP=$((STAT_BACKED_UP + 1))
+        fi
+        printf '  [DRY-RUN] Write  : %s -> %s (Windows CMD entries stripped)\n' "$src" "$dest"
+        STAT_WRITTEN=$((STAT_WRITTEN + 1))
+        return
+    fi
+
+    mkdir -p "$(dirname "$dest")"
+
+    if [[ $exists -eq 1 && $NO_BACKUP -eq 0 && ! -L "$dest" ]]; then
+        cp "$dest" "$backup_path"
+        printf '  [BACKUP] %s\n' "$backup_path"
+        STAT_BACKED_UP=$((STAT_BACKED_UP + 1))
+    fi
+
+    if [[ -L "$dest" ]]; then
+        rm -f "$dest"
+    fi
+
+    local filtered=""
+    local line=""
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        case "$line" in
+            *'"Shell(cmd.exe:*)"'*|*'"Shell(dir:*)"'*|*'"Shell(type:*)"'*|*'"Shell(findstr:*)"'*)
+                continue
+                ;;
+        esac
+        filtered="${filtered}${line}"$'\n'
+    done < "$src"
+
+    printf '%s' "$filtered" > "$dest"
+    printf '  [WRITE]  %s (Windows CMD entries stripped)\n' "$dest"
+    STAT_WRITTEN=$((STAT_WRITTEN + 1))
 }
 
 while [[ $# -gt 0 ]]; do
@@ -561,9 +719,7 @@ for active_target in "${parsed_targets[@]}"; do
             case "$IDE_SELECTION" in
                 auto)
                     for key in "${ALL_IDES[@]}"; do
-                        cli_bin="$(ide_to_cli "$key")"
-                        folder="$(ide_to_folder "$key")"
-                        if command -v "$cli_bin" >/dev/null 2>&1 || [[ -d "${IDE_CONFIG_BASE}/${folder}" ]]; then
+                        if is_ide_installed "$key"; then
                             target_ides+=("$key")
                         fi
                     done
@@ -618,6 +774,7 @@ for active_target in "${parsed_targets[@]}"; do
         mcp)
             printf '\n==> Target: mcp\n'
             deploy_single_file "${REPO_ROOT}/agent/mcp/mcp_config.json" "${GEMINI_CONFIG_DIR}/mcp_config.json" 1
+            deploy_single_file "${REPO_ROOT}/agent/mcp/mcp_config.json" "${GEMINI_DIR}/antigravity/mcp_config.json" 1
             ;;
 
         opencode)
@@ -630,7 +787,7 @@ for active_target in "${parsed_targets[@]}"; do
         commandcode)
             printf '\n==> Target: commandcode\n'
             deploy_directory_tree "${REPO_ROOT}/agent/commandcode" "${HOME}/.opencode" 1 "settings.json"
-            deploy_single_file "${REPO_ROOT}/agent/commandcode/settings.json" "${CMDCODE_DIR}/settings.json" 0
+            deploy_commandcode_settings "${REPO_ROOT}/agent/commandcode/settings.json" "${CMDCODE_DIR}/settings.json"
             deploy_symlink "${AGENTS_HUB_DIR}/AGENTS.md" "${HOME}/.opencode/AGENTS.md"
             deploy_symlink "${AGENTS_HUB_DIR}/commands" "${HOME}/.opencode/commands"
             deploy_symlink "${AGENTS_HUB_DIR}/AGENTS.md" "${CMDCODE_DIR}/AGENTS.md"

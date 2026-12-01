@@ -13,7 +13,7 @@ Agent generates concise, standardized Markdown commit reports matching the repos
 
 ## Execution Workflow
 
-Execute all commands exclusively via `cmd.exe /c "..."` or `bash -c "..."` (Git Bash). Never use PowerShell.
+Execute Git commands using native `zsh`/`bash` on macOS/Linux, or via `cmd.exe /c "..."` / `bash -c "..."` (Git Bash) on Windows. Never use PowerShell.
 
 ### 1. Resolve Target & Author
 Run:

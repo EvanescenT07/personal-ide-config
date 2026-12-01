@@ -26,7 +26,7 @@ Choose the track matching your current goal:
 
 ## Related Component Docs
 
-- [`../AGENTS.md`](../AGENTS.md): Canonical engineering rules (Sections 1-9) and machine adaptation bootstrap (Section 10).
+- [`../AGENTS.md`](../AGENTS.md): Canonical engineering rules (Sections 1-11) and machine adaptation bootstrap (Section 12).
 - [`../PRD - IDE Config & AI Agent Hub.md`](../PRD%20-%20IDE%20Config%20%26%20AI%20Agent%20Hub.md): Product requirements and implemented web hub specification.
 - [`../ide/README.md`](../ide/README.md): Quick reference inside `ide/` for VS Code-family paths and stubs.
 - [`../agent/README.md`](../agent/README.md): Directory summary inside `agent/` for agent templates and MCP servers.

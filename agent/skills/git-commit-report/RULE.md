@@ -2,7 +2,7 @@
 
 When the user asks to generate a commit report, list monthly commits, or document Git commits (or runs `/git-commit-report`):
 
-1. **Get user and range** (execute exclusively via `cmd.exe /c "..."` or `bash -c "..."`, never PowerShell):
+1. **Get user and range** (use native `zsh`/`bash` on macOS/Linux, or `cmd.exe /c "..."` / `bash -c "..."` on Windows; never PowerShell):
    - Author: `git config user.name` and `git config user.email` (if 0 commits match `<user.email>`, check `git --no-pager log --all -n 10 --format="%an <%ae>"`).
    - Date range: Default requested or current month (`YYYY-MM-01 00:00:00` to `YYYY-MM-LastDay 23:59:59`).
 

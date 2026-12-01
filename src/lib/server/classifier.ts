@@ -58,6 +58,7 @@ const IGNORED_FILES = new Set([
   "postcss.config.mjs",
   "postcss.config.js",
   ".gitignore",
+  ".gitattributes",
   ".DS_Store",
   "Thumbs.db",
   ".env",

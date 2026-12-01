@@ -21,7 +21,7 @@ Model Context Protocol (MCP) server definitions sanitized with environment varia
 
 ## Cross-Platform Execution Notes
 
-- **macOS and Linux:** Keep `"command": "npx"` directly for `context7`, `playwright`, and `rea`.
+- **macOS and Linux:** Keep `"command": "npx"` directly for `context7`, `playwright`, and `rea`. On macOS GUI hosts (Apple Silicon Homebrew `/opt/homebrew/bin`, `~/.local/bin`, `nvm`/`fnm`), if stripped GUI `PATH` causes `ENOENT`, resolve absolute binary paths in your local deployed `mcp_config.json` copy only (never in this repo).
 - **Windows:** GUI-spawned MCP hosts on Windows sometimes fail to resolve `.cmd` batch shims when given bare `"npx"`. If a stdio Node server fails to start on Windows:
   - Use `"command": "npx.cmd"` (commonly needed for `context7`), or
   - Wrap with `"command": "cmd.exe"` and `"args": ["/d", "/c", "npx", "-y", "rea-agents@6.8.0", "mcp"]` for `rea`.

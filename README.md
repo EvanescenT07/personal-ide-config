@@ -82,18 +82,17 @@ Preview actions with dry-run flags before writing to local IDE directories. Exis
 .\scripts\deploy-configs.ps1 -Target ide -Ide auto -ResolvePaths
 ```
 
-**macOS / Linux (Bash):**
+**macOS / Linux (Bash / Zsh):**
 
 ```bash
-chmod +x scripts/*.sh
-
-# Install missing extensions across all detected IDEs
-./scripts/install-extensions.sh --ide auto --missing --dry-run
-./scripts/install-extensions.sh --ide auto --missing
+# Works directly after git clone (or run `chmod +x scripts/*.sh` once)
+# Install missing extensions across all detected IDEs (PATH + macOS /Applications/*.app)
+bash scripts/install-extensions.sh --ide auto --missing --dry-run
+bash scripts/install-extensions.sh --ide auto --missing
 
 # Deploy ide/settings.json and resolve detected SDK/home paths
-./scripts/deploy-configs.sh --target ide --ide auto --resolve-paths --dry-run
-./scripts/deploy-configs.sh --target ide --ide auto --resolve-paths
+bash scripts/deploy-configs.sh --target ide --ide auto --resolve-paths --dry-run
+bash scripts/deploy-configs.sh --target ide --ide auto --resolve-paths
 ```
 
 For full details (including `ide/extensions.json`, `.editorconfig`, and JetBrains/Neovim/Zed stubs), see [docs/ide-migration.md](docs/ide-migration.md).
@@ -113,11 +112,11 @@ Deploy global agent rules ([`AGENTS.md`](AGENTS.md)), MCP definitions ([`agent/m
 
 ```bash
 # macOS / Linux: deploy all global agent targets
-./scripts/deploy-configs.sh --target all --ide auto --resolve-paths --dry-run
-./scripts/deploy-configs.sh --target all --ide auto --resolve-paths
+bash scripts/deploy-configs.sh --target all --ide auto --resolve-paths --dry-run
+bash scripts/deploy-configs.sh --target all --ide auto --resolve-paths
 
 # Deploy project-level .agents/ template into a project repository
-./scripts/deploy-configs.sh --target workspace --workspace ~/projects/my-app --resolve-paths
+bash scripts/deploy-configs.sh --target workspace --workspace ~/projects/my-app --resolve-paths
 ```
 
 After deploying templates:
@@ -130,12 +129,12 @@ See [docs/ai-agents.md](docs/ai-agents.md) for the complete breakdown.
 
 ### 3. Agent Self-Adaptation
 
-You can hand this repository directly to any AI coding agent (Antigravity, Claude Code, OpenCode, CommandCode, Cursor, or Codex) to configure a workstation automatically. Section 10 of [`AGENTS.md`](AGENTS.md) instructs the agent to load [`agent/skills/ide-config-adapter/SKILL.md`](agent/skills/ide-config-adapter/SKILL.md), inspect your OS, IDE binaries, and local SDK paths (`flutter`, `java`, `python`, `uv`, `node`, `dart`, `go`) in read-only mode first, confirm targets with you, create timestamped backups, and merge settings safely without leaking secrets.
+You can hand this repository directly to any AI coding agent (Antigravity, Claude Code, OpenCode, CommandCode, Cursor, or Codex) to configure a workstation automatically. Section 12 of [`AGENTS.md`](AGENTS.md) instructs the agent to load [`agent/skills/ide-config-adapter/SKILL.md`](agent/skills/ide-config-adapter/SKILL.md), inspect your OS (Windows, macOS Apple Silicon/Intel, Linux), IDE binaries or `/Applications/*.app` bundles, and local SDK paths (`flutter`, `java`, `python`, `uv`, `node`, `dart`, `go`) in read-only mode first, confirm targets with you, create timestamped backups, and merge settings safely without leaking secrets.
 
 Example prompt:
 
 ```text
-Read AGENTS.md and agent/skills/ide-config-adapter/SKILL.md. Inspect my OS, installed IDEs, AI agent directories, and SDK paths in read-only mode first, then show me a dry-run adaptation plan before applying any changes.
+Read AGENTS.md and agent/skills/ide-config-adapter/SKILL.md. Inspect my OS, installed IDEs (including /Applications/*.app on macOS), AI agent directories, and SDK paths in read-only mode first, then show me a dry-run adaptation plan before applying any changes.
 ```
 
 See [docs/agent-adaptation.md](docs/agent-adaptation.md) for the full playbook.

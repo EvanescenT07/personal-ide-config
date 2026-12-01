@@ -8,7 +8,7 @@ Global CommandCode CLI and OpenCode-compatible provider templates targeting `~/.
 | :--- | :--- | :--- |
 | [`opencode.jsonc`](opencode.jsonc) | `~/.opencode/opencode.jsonc` | Registers `commandcode` provider (`commandcode/gpt-4o`), shared `skills.paths`, `instructions`, and MCP servers (`context7`, `playwright`) |
 | [`package.json`](package.json) | `~/.opencode/package.json` | Pins `@opencode-ai/plugin` (`1.18.12`) |
-| [`settings.json`](settings.json) | `~/.commandcode/settings.json` | CommandCode CLI shell permissions (CMD/Git/ls read-only allowlist; PowerShell excluded) |
+| [`settings.json`](settings.json) | `~/.commandcode/settings.json` | CommandCode CLI shell permissions (cross-platform Git + POSIX read-only allowlist; Windows CMD entries stripped automatically on macOS/Linux by `deploy-configs.sh`) |
 | [`../../AGENTS.md`](../../AGENTS.md) | `~/.commandcode/AGENTS.md` & `~/.opencode/AGENTS.md` | Symlinked to `~/.agents/AGENTS.md` for centralized rules parity |
 | [`../commands/`](../commands/README.md) | `~/.commandcode/commands/` & `~/.opencode/commands/` | Symlinked/junctioned to `~/.agents/commands/` (`/git-commit-report`, `/caveman`) |
 

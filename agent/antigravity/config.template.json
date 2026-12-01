@@ -22,8 +22,10 @@
         "command(git status)",
         "command(git diff)",
         "command(git log)",
-        "command(Get-ChildItem)",
-        "command(ls)"
+        "command(ls)",
+        "command(cat)",
+        "command(grep)",
+        "command(find)"
       ]
     }
   }

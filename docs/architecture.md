@@ -18,7 +18,7 @@ This repository combines a portable configuration kit (`ide/`, `agent/`, `script
 | Path | Responsibility | Consumed By |
 | :--- | :--- | :--- |
 | [`.editorconfig`](../.editorconfig) | Cross-editor encoding, line endings, and per-language indentation rules | VS Code-family editors, JetBrains, Neovim, Zed |
-| [`AGENTS.md`](../AGENTS.md) | Canonical global AI engineering standards (Sections 1-9) and bootstrap workflow (Section 10) | Antigravity (`~/.gemini/GEMINI.md`), Claude Code, OpenCode, CommandCode, Cursor, Codex |
+| [`AGENTS.md`](../AGENTS.md) | Canonical global AI engineering standards (Sections 1-11) and bootstrap workflow (Section 12) | Antigravity (`~/.gemini/GEMINI.md`), Claude Code, OpenCode, CommandCode, Cursor, Codex |
 | [`ide/`](../ide/README.md) | Global `settings.json`, curated 27-extension manifests (`extensions.txt`, `extensions.json`), and non-VS Code stubs (`jetbrains`, `neovim`, `zed`) | `scripts/install-extensions.*`, `scripts/deploy-configs.*`, Web Hub `IDE Configs` |
 | [`agent/`](../agent/README.md) | Agent provider templates (`antigravity`, `opencode`, `commandcode`), shared MCP definitions (`mcp`), lockfile/manifest/adapter skill (`skills`), and `.agents/` project template (`workspace`) | `scripts/deploy-configs.*`, AI agents, Web Hub `AI Agents & Rules` |
 | [`scripts/`](../scripts/README.md) | Windows PowerShell (`.ps1`) and POSIX Bash (`.sh`) automation for installing extensions and deploying configs | Developers and AI agents executing workstation setup |

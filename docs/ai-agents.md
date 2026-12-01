@@ -18,8 +18,10 @@ Canonical cross-agent engineering rules, provider configurations (`Antigravity`,
 | **6. Language & Localization** | Source code, comments, docstrings, and logs exclusively in English; UI strings decoupled into localization files. |
 | **7. Context7 MCP Integration** | Proactively query Context7 (`resolve-library-id`, `query-docs`) before writing third-party library or framework code. |
 | **8. Anti-Slop Quality Gate** | Apply `antislop` rules: zero filler comments, zero placeholder slop, no generic UI boilerplate, and no em-dashes in prose. |
-| **9. Caveman Communication Style** | Terse technical replies by default (`lite`, `full`, `ultra`, `wenyan-*`); automatically switches to full prose for security warnings, irreversible confirmations, or complex sequences. |
-| **10. Agent Bootstrap & Adaptation** | Directs any AI agent given this repository to read [`agent/skills/ide-config-adapter/SKILL.md`](../agent/skills/ide-config-adapter/SKILL.md), inspect the workstation read-only, and safely merge configs. |
+| **9. Session Artifacts & Memory** | Records concise project memory in `<project-root>/artifacts/` (`.gitignore`-tracked) or `${VAULT_ARTIFACTS}/` (`T-{num}-{YYYY-MM-DD-HHmm}-{context}.md`). |
+| **10. Task Verification Summary** | Ends completed tasks with an evidence-only Markdown status verification table. |
+| **11. Caveman Communication Style** | Terse technical replies by default (`lite`, `full`, `ultra`, `wenyan-*`); automatically switches to full prose for security warnings, irreversible confirmations, or complex sequences. |
+| **12. Agent Bootstrap & Adaptation** | Directs any AI agent given this repository to read [`agent/skills/ide-config-adapter/SKILL.md`](../agent/skills/ide-config-adapter/SKILL.md), inspect the workstation read-only, and safely merge configs. |
 
 ---
 
@@ -29,10 +31,10 @@ Templates target `~/.gemini/` (`%USERPROFILE%\.gemini\` on Windows):
 
 | Repo Source | Host Target | Notes |
 | :--- | :--- | :--- |
-| [`AGENTS.md`](../AGENTS.md) | `~/.gemini/GEMINI.md` | Deployed directly from root `AGENTS.md` so rules stay synchronized |
+| [`AGENTS.md`](../AGENTS.md) | `~/.agents/AGENTS.md` <- `~/.gemini/GEMINI.md` | Deployed to `~/.agents/AGENTS.md` and symlinked from `~/.gemini/GEMINI.md` so rules stay synchronized |
 | [`agent/antigravity/GEMINI.md`](../agent/antigravity/GEMINI.md) | Reference only | Lightweight pointer inside the repo preventing rule duplication |
-| [`agent/antigravity/skills.json`](../agent/antigravity/skills.json) | `~/.gemini/config/skills.json` | Points to `{"entries":[{"path":"${HOME}/.agents/skills"}]}` (`-ResolvePaths` expands `${HOME}`) |
-| [`agent/antigravity/config.template.json`](../agent/antigravity/config.template.json) | `~/.gemini/config/config.template.json` | Lists 5 enabled plugins (`android-cli-plugin`, `antislop`, `coderabbit`, `firebase`, `google-antigravity-sdk`) and safe read-only `globalPermissionGrants` (`git status`, `git diff`, `git log`, `Get-ChildItem`, `ls`) |
+| [`agent/antigravity/skills.json`](../agent/antigravity/skills.json) | `~/.gemini/config/skills.json` | Points to `~/.gemini/config/skills` and `${HOME}/.agents/skills` (`--resolve-paths` expands `${HOME}`) |
+| [`agent/antigravity/config.template.json`](../agent/antigravity/config.template.json) | `~/.gemini/config/config.template.json` | Lists 5 enabled plugins (`android-cli-plugin`, `antislop`, `coderabbit`, `firebase`, `google-antigravity-sdk`) and cross-platform read-only `globalPermissionGrants` (`git status`, `git diff`, `git log`, `ls`, `cat`, `grep`, `find`) |
 
 ### Protected Runtime Files
 
@@ -81,6 +83,7 @@ Two sanitized templates are provided under [`agent/mcp/`](../agent/mcp/README.md
 ### Cross-Platform Execution Notes
 
 - **Windows GUI MCP Hosts:** If a stdio server fails to spawn via bare `"npx"`, use `"npx.cmd"` (commonly needed for `context7`) or wrap with `"command": "cmd.exe"` and `"args": ["/d", "/c", "npx", ...]` (commonly needed for `rea`).
+- **macOS GUI MCP Hosts:** GUI apps launched from Finder may lack `/opt/homebrew/bin`, `~/.local/bin`, or `nvm`/`fnm` on `PATH`. If a server hits `ENOENT`, substitute the full binary path (for example `/opt/homebrew/bin/npx` or `~/.local/bin/uv`) in your local `~/.gemini/` copy only.
 - **Env Expansion:** Some MCP clients do not expand `${env:...}` inside JSON `args` or `headers`. Running `deploy-configs.* -ResolvePaths` resolves any already-exported env variables into the deployed copy only; otherwise set values directly in your local `~/.gemini/` copy.
 
 ---

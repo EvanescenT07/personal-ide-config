@@ -10,7 +10,14 @@
       "Shell(git diff:*)",
       "Shell(git show:*)",
       "Shell(git branch:*)",
-      "Shell(ls:*)"
+      "Shell(ls:*)",
+      "Shell(cat:*)",
+      "Shell(grep:*)",
+      "Shell(find:*)",
+      "Shell(head:*)",
+      "Shell(tail:*)",
+      "Shell(which:*)",
+      "Shell(pwd:*)"
     ],
     "deny": [],
     "defaultMode": "default"

@@ -26,10 +26,12 @@ Both extension installers and config deployers target the same five VS Code-fami
 Reads newline-delimited extension IDs from [`../ide/extensions.txt`](../ide/extensions.txt), ignoring blank lines and `#` comments.
 
 ```bash
-chmod +x scripts/*.sh
-./scripts/install-extensions.sh --ide auto --missing --dry-run
-./scripts/install-extensions.sh --ide auto --missing
+# Invoke directly with `bash` after `git clone` (no chmod required), or run `chmod +x scripts/*.sh`
+bash scripts/install-extensions.sh --ide auto --missing --dry-run
+bash scripts/install-extensions.sh --ide auto --missing
 ```
+
+On macOS, `--ide auto` detects both `PATH` binaries and `/Applications/*.app` / `~/Applications/*.app` IDE bundles (`Visual Studio Code.app`, `Antigravity.app`, `Cursor.app`, `Windsurf.app`, `VSCodium.app`).
 
 ## Configuration Deployment (`deploy-configs.sh`)
 
@@ -49,9 +51,9 @@ chmod +x scripts/*.sh
 | `ide` | `ide/settings.json` | `%APPDATA%\<IDE>\User\settings.json` / `~/Library/Application Support/<IDE>/User/settings.json` / `~/.config/<IDE>/User/settings.json` |
 | `agents` | `AGENTS.md`, `agent/skills/{caveman,git-commit-report}`, `agent/commands/*` | `~/.agents/AGENTS.md`, `~/.agents/skills/`, `~/.agents/commands/` |
 | `antigravity` | `agent/antigravity/{skills.json,config.template.json}` + symlink `GEMINI.md` | `~/.gemini/GEMINI.md -> ~/.agents/AGENTS.md`, `~/.gemini/config/` |
-| `mcp` | `agent/mcp/mcp_config.json` | `~/.gemini/config/mcp_config.json` |
+| `mcp` | `agent/mcp/mcp_config.json` | `~/.gemini/config/mcp_config.json` & `~/.gemini/antigravity/mcp_config.json` |
 | `opencode` | `agent/opencode/*` + links `AGENTS.md`, `commands` | `~/.config/opencode/` |
-| `commandcode` | `agent/commandcode/{opencode.jsonc,package.json}` + `settings.json` + links `AGENTS.md`, `commands` | `~/.opencode/` & `~/.commandcode/` |
+| `commandcode` | `agent/commandcode/{opencode.jsonc,package.json}` + `settings.json` (Windows CMD entries stripped on macOS/Linux) + links `AGENTS.md`, `commands` | `~/.opencode/` & `~/.commandcode/` |
 | `claude` | `agent/claude/CLAUDE.md` + links `commands`, `skills/{caveman,git-commit-report}` | `~/.claude/` |
 | `workspace` | `agent/workspace/*` | `<WorkspacePath>/.agents/` |
 

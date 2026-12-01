@@ -3,7 +3,8 @@
 //
 // Adaptation note:
 // VS Code user settings do not expand ${env:...} inside extension SDK/token keys.
-// Deploy via `scripts/deploy-configs.ps1 -ResolvePaths` or adapt with the
+// Deploy via `bash scripts/deploy-configs.sh --resolve-paths` (macOS/Linux/Git Bash)
+// or `scripts/deploy-configs.ps1 -ResolvePaths`, or adapt with the
 // `agent/skills/ide-config-adapter` skill so local paths and tokens are resolved
 // on your machine without committing secrets to git.
 {

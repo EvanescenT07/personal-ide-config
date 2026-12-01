@@ -13,6 +13,7 @@ INSTALL_MODE="all"
 EXTENSIONS_FILE="${REPO_ROOT}/ide/extensions.txt"
 USE_FORCE=0
 DRY_RUN=0
+OS_NAME="$(uname -s)"
 
 print_usage() {
     cat <<'EOF'
@@ -49,6 +50,51 @@ ide_to_cli() {
         codium)      printf 'codium' ;;
         *)           return 1 ;;
     esac
+}
+
+ide_macos_app_name() {
+    case "$1" in
+        vscode)      printf 'Visual Studio Code.app' ;;
+        antigravity) printf 'Antigravity.app' ;;
+        cursor)      printf 'Cursor.app' ;;
+        windsurf)    printf 'Windsurf.app' ;;
+        codium)      printf 'VSCodium.app' ;;
+        *)           return 1 ;;
+    esac
+}
+
+resolve_ide_cli() {
+    local key="$1"
+    local cli_bin
+    cli_bin="$(ide_to_cli "$key")"
+    if command -v "$cli_bin" >/dev/null 2>&1; then
+        command -v "$cli_bin"
+        return 0
+    fi
+
+    if [[ "$OS_NAME" == "Darwin" ]]; then
+        local app_name
+        app_name="$(ide_macos_app_name "$key")"
+        local candidates=(
+            "/Applications/${app_name}/Contents/Resources/app/bin/${cli_bin}"
+            "${HOME}/Applications/${app_name}/Contents/Resources/app/bin/${cli_bin}"
+        )
+        if [[ "$key" == "antigravity" ]]; then
+            candidates+=(
+                "/Applications/${app_name}/Contents/Resources/app/bin/antigravity"
+                "${HOME}/Applications/${app_name}/Contents/Resources/app/bin/antigravity"
+            )
+        fi
+        local candidate
+        for candidate in "${candidates[@]}"; do
+            if [[ -x "$candidate" ]]; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done
+    fi
+
+    return 1
 }
 
 ide_display_name() {
@@ -156,13 +202,12 @@ target_ides=()
 case "$IDE_SELECTION" in
     auto)
         for key in "${ALL_IDES[@]}"; do
-            cli_bin="$(ide_to_cli "$key")"
-            if command -v "$cli_bin" >/dev/null 2>&1; then
+            if resolve_ide_cli "$key" >/dev/null 2>&1; then
                 target_ides+=("$key")
             fi
         done
         if [[ ${#target_ides[@]} -eq 0 ]]; then
-            printf '[WARN] No supported IDE CLI found in PATH (checked: code, agy, cursor, windsurf, codium).\n' >&2
+            printf '[WARN] No supported IDE CLI found in PATH or /Applications/*.app (checked: code, agy, cursor, windsurf, codium).\n' >&2
             exit 0
         fi
         ;;
@@ -171,8 +216,8 @@ case "$IDE_SELECTION" in
         ;;
     *)
         cli_bin="$(ide_to_cli "$IDE_SELECTION")"
-        if ! command -v "$cli_bin" >/dev/null 2>&1; then
-            printf 'Error: %s CLI (%s) was not found in PATH.\n' "$(ide_display_name "$IDE_SELECTION")" "$cli_bin" >&2
+        if ! resolve_ide_cli "$IDE_SELECTION" >/dev/null 2>&1; then
+            printf 'Error: %s CLI (%s) was not found in PATH or /Applications/*.app.\n' "$(ide_display_name "$IDE_SELECTION")" "$cli_bin" >&2
             exit 1
         fi
         target_ides=("$IDE_SELECTION")
@@ -189,21 +234,21 @@ found_any_cli=0
 for key in "${target_ides[@]}"; do
     label="$(ide_display_name "$key")"
     cli_bin="$(ide_to_cli "$key")"
+    cli_path="$(resolve_ide_cli "$key" || true)"
 
-    if ! command -v "$cli_bin" >/dev/null 2>&1; then
-        printf '[SKIP] %s: CLI "%s" not found in PATH.\n' "$label" "$cli_bin"
+    if [[ -z "$cli_path" ]]; then
+        printf '[SKIP] %s: CLI "%s" not found in PATH or /Applications/*.app.\n' "$label" "$cli_bin"
         summary_lines+=("$(printf '%-12s (%-8s) : skipped (CLI missing)' "$label" "$cli_bin")")
         continue
     fi
 
     found_any_cli=1
-    cli_path="$(command -v "$cli_bin")"
     printf '\n==> %s (%s)\n' "$label" "$cli_path"
 
     installed_lower=$'\n'
     if [[ "$INSTALL_MODE" == "missing" ]]; then
-        if ! raw_installed="$("$cli_bin" --list-extensions 2>/dev/null)"; then
-            printf '[WARN] Failed to list existing extensions via %s; skipping %s.\n' "$cli_bin" "$label" >&2
+        if ! raw_installed="$("$cli_path" --list-extensions 2>/dev/null)"; then
+            printf '[WARN] Failed to list existing extensions via %s; skipping %s.\n' "$cli_path" "$label" >&2
             any_failures=1
             summary_lines+=("$(printf '%-12s (%-8s) : list failed (skipped)' "$label" "$cli_bin")")
             continue
@@ -238,13 +283,13 @@ for key in "${target_ides[@]}"; do
         fi
 
         if [[ $DRY_RUN -eq 1 ]]; then
-            printf '  [DRY-RUN] %s %s\n' "$cli_bin" "${install_args[*]}"
+            printf '  [DRY-RUN] %s %s\n' "$cli_path" "${install_args[*]}"
             would_install=$((would_install + 1))
             continue
         fi
 
         printf '  Installing %s...\n' "$ext_id"
-        if "$cli_bin" "${install_args[@]}"; then
+        if "$cli_path" "${install_args[@]}"; then
             installed=$((installed + 1))
         else
             printf '[WARN] Failed to install "%s" for %s.\n' "$ext_id" "$label" >&2
@@ -261,13 +306,15 @@ for key in "${target_ides[@]}"; do
 done
 
 if [[ $found_any_cli -eq 0 ]]; then
-    printf '[WARN] No supported IDE CLI found in PATH (checked: code, agy, cursor, windsurf, codium).\n' >&2
+    printf '[WARN] No supported IDE CLI found in PATH or /Applications/*.app (checked: code, agy, cursor, windsurf, codium).\n' >&2
 fi
 
 printf '\n--- Extension Install Summary ---\n'
-for line in "${summary_lines[@]}"; do
-    printf '%s\n' "$line"
-done
+if [[ ${#summary_lines[@]} -gt 0 ]]; then
+    for line in "${summary_lines[@]}"; do
+        printf '%s\n' "$line"
+    done
+fi
 
 if [[ $any_failures -ne 0 ]]; then
     exit 1

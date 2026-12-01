@@ -6,7 +6,7 @@ Generate a Git commit report matching the repository legacy format in `docs/comm
 
 Target / arguments: $ARGUMENTS
 
-Execute all Git commands exclusively via `cmd.exe /c "..."` or `bash -c "..."` (never PowerShell):
+Execute Git commands via native `zsh`/`bash` on macOS/Linux, or `cmd.exe /c "..."` / `bash -c "..."` on Windows (never PowerShell):
 1. Resolve author via `git config user.name` and `git config user.email` (fallback check `git --no-pager log --all -n 10 --format="%an <%ae>"` if 0 commits match); default period to 1st through last day of requested or current month (`YYYY-MM-01 00:00:00` to `YYYY-MM-LastDay 23:59:59`).
 2. Extract commits using `git --no-pager log --all --author="<user.email>" --since="<YYYY-MM-01 00:00:00>" --until="<YYYY-MM-LastDay 23:59:59>" --format=fuller --decorate=full --date=iso` and cross-check non-tip branches with `git --no-pager branch -a --contains <hash> --format="%(refname:short)"`.
 3. Deduplicate multi-branch hashes and cherry-picked/rebased copies (matching exact `AuthorDate` and normalized subject/message; keep 1 canonical hash preferring `CommitDate == AuthorDate`, else earliest `CommitDate`, and merge normalized branches into `Branches`).
